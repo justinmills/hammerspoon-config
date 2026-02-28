@@ -181,7 +181,7 @@ layouts = {
       {"Emacs", nil, laptop_monitor, positions.maximized, nil, nil},
       -- {"IntelliJ IDEA", nil, laptop_monitor, positions.maximized, nil, nil},
       {"Google Chrome", nil, laptop_monitor, positions.maximized, nil, nil},
-      {"Safari", nil, laptop_monitor, positions.maximized, nil, nil},
+      -- {"Safari", nil, laptop_monitor, positions.maximized, nil, nil},
       -- {"Kiwi for Gmail Lite", nil, laptop_monitor, positions.maximized, nil, nil},
       {"iTerm2", "", laptop_monitor, positions.maximized, nil, nil},
       {"Slack", nil, laptop_monitor, positions.maximized, nil, nil},
@@ -195,7 +195,7 @@ layouts = {
       {"Emacs", nil, home_monitor, positions.maximized, nil, nil},
       {"Google Chrome", nil, home_monitor, positions.right66, nil, nil},
       {"Google Chrome", "DevTools", home_monitor, positions.devtools, nil, nil},
-      {"Safari", nil, home_monitor, positions.right66, nil, nil},
+      -- {"Safari", nil, home_monitor, positions.right66, nil, nil},
       -- A few alias' for the various tabs I have open and may be on top in my iTerm2
       {"iTerm2", nil, home_monitor, positions.maximized, nil, nil},
       {"Slack", nil, laptop_monitor, positions.maximized, nil, nil},
@@ -210,7 +210,7 @@ layouts = {
     layout = {
       {"Emacs", nil, home_monitor, positions.left50, nil, nil},
       {"Google Chrome", nil, home_monitor, positions.left50, nil, nil},
-      {"Safari", nil, home_monitor, positions.left50, nil, nil},
+      -- {"Safari", nil, home_monitor, positions.left50, nil, nil},
       {"iTerm2", nil, home_monitor, positions.maximized, nil, nil},
       {"Slack", nil, laptop_monitor, positions.maximized, nil, nil},
       {"Music", nil, laptop_monitor, positions.maximized, nil, nil},
