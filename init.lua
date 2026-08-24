@@ -181,7 +181,7 @@ layouts = {
       {"Emacs", nil, laptop_monitor, positions.maximized, nil, nil},
       -- {"IntelliJ IDEA", nil, laptop_monitor, positions.maximized, nil, nil},
       {"Google Chrome", nil, laptop_monitor, positions.maximized, nil, nil},
-      -- {"Safari", nil, laptop_monitor, positions.maximized, nil, nil},
+      {"Safari", nil, laptop_monitor, positions.maximized, nil, nil},
       -- {"Kiwi for Gmail Lite", nil, laptop_monitor, positions.maximized, nil, nil},
       {"iTerm2", "", laptop_monitor, positions.maximized, nil, nil},
       {"Slack", nil, laptop_monitor, positions.maximized, nil, nil},
@@ -208,9 +208,9 @@ layouts = {
     name = "Music (ext monitor)",
     description = "layout for music making with the big external monitor",
     layout = {
-      {"Emacs", nil, home_monitor, positions.left50, nil, nil},
+      {"Emacs", nil, home_monitor, positions.maximized, nil, nil},
       {"Google Chrome", nil, home_monitor, positions.left50, nil, nil},
-      -- {"Safari", nil, home_monitor, positions.left50, nil, nil},
+      {"Safari", nil, home_monitor, positions.right50, nil, nil},
       {"iTerm2", nil, home_monitor, positions.maximized, nil, nil},
       {"Slack", nil, laptop_monitor, positions.maximized, nil, nil},
       {"Music", nil, laptop_monitor, positions.maximized, nil, nil},
@@ -350,7 +350,103 @@ hs.urlevent.bind(
 
 
 -- -----------------------------------------------------------------------------
--- Watch for usb device changes and do things when they attach/detach.
+--
+-- Watch for KVM switches and force disconnect the monitor when that happens to deal with EDID
+-- (where the monitor appears connected when the KVM switches away). Unfortunately we cannot use usb
+-- watcher alone because it only detects the disconnect event, and not the reconnect event. So the
+-- best advise is to use an audio watcher which should work since the monitor registers as an audio
+-- device and will trigger the audio watcher. And the thing we want to do is disconnect the monitor,
+-- so that seems like a reasonable alternative to usb.
+
+-- Run this to list all active audio devices:
+-- for _, dev in ipairs(hs.audiodevice.allOutputDevices()) do
+--   print(dev:name())
+-- end
+
+local kvmDelayTimer = nil
+
+-- USB devices to look for being present or not
+local kvmUsbDeviceToLookFor = "HD Pro Webcam C920"
+local kvmUsbDeviceToLookFor = "Das Keyboard"
+local kvmMonitorToLookFor = home_lg
+local swiftToolPath    = "/Users/justinmills/code/personal/bin/code/toggle-display"
+local lastKnownScreenID = nil
+
+local function isAudioDevicePresent(deviceName)
+  local allOutputs = hs.audiodevice.allOutputDevices()
+  for _, dev in ipairs(allOutputs) do
+    if dev:name() == deviceName then
+      return true
+    end
+  end
+  return false
+end
+
+-- Helper: Check attached USB devices (with soft matching)
+local function isUSBDeviceConnected(deviceName)
+  local devices = hs.usb.attachedDevices() or {}
+  for _, dev in ipairs(devices) do
+    if dev.productName and string.find(dev.productName, deviceName) then
+      return true
+    end
+  end
+  return false
+end
+
+local function getScreen(deviceName)
+  local screen = hs.screen.find(deviceName)
+  if screen then
+    -- lastKnownScreenID = tostring(screen:id())
+    return screen
+  end
+  return nil
+end
+
+local function handleKVMState()
+  local usbPresent    = isUSBDeviceConnected(kvmUsbDeviceToLookFor)
+  local screenObj     = getScreen(kvmMonitorToLookFor)
+  log.i("KVM : Checking connectivity: USB: " .. tostring(usbPresent) .. ", monitor: " .. tostring(screenObj ~= nil))
+
+  -- Case 1: Switched Away — USB device missing, external screen still active
+  if not usbPresent and screenObj then
+    local screenID = tostring(screenObj:id())
+    log.i("KVM : Switched away, disabling screen: " .. tostring(screenObj:name()) .. " (ID: " .. screenID .. ")")
+    lastKnownScreenID = screenID
+
+    hs.alert.show("KVM Switched Away - Disabling Screen (" .. screenID .. ")")
+    local cmd = string.format("%s %s off", swiftToolPath, screenID)
+    log.i("KVM : Executing command: " .. cmd)
+    hs.execute(cmd)
+
+    -- Case 2: Switched Back — USB device reattached, screen currently disabled/missing
+  elseif usbPresent and not screenObj then
+    if lastKnownScreenID then
+      log.i("KVM : Switched back, enabling screen with cached ID: " .. lastKnownScreenID)
+      hs.alert.show("KVM Reconnected - Enabling Screen (" .. lastKnownScreenID .. ")")
+      local cmd = string.format("%s %s on", swiftToolPath, lastKnownScreenID)
+      hs.execute(cmd)
+      log.i("KVM : Executing command: " .. cmd)
+    else
+      hs.alert.show("KVM Reconnected - Warning: No cached screen ID found!")
+    end
+   else
+     log.i("KVM : No action needed, USB present: " .. tostring(usbPresent) .. ", screen present: " .. tostring(screenObj ~= nil))
+  end
+end
+
+-- Create a delayed timer with a 2.5-second countdown to let USB enumerate
+kvmDelayTimer = hs.timer.delayed.new(2.5, handleKVMState)
+
+hs.audiodevice.watcher.setCallback(function(event)
+    if event == "dev#" then
+      -- Start or restart the 2.5s timer countdown on audio change
+      kvmDelayTimer:start()
+    end
+end)
+hs.audiodevice.watcher.start()
+
+-- Run once on startup/reload to populate initial screen ID and sync state
+handleKVMState()
 
 -- This requires a more complex solution like unpairing-repairing and main not
 -- fully work when the other system is asleep (e.g. can you force pair?) More
