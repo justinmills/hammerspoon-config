@@ -107,6 +107,7 @@ spoon.Vifari:start({
     disableOnSites = {
       "^https?://mail.google.com/.*",
       "^https?://calendar.google.com/.*",
+      "^https?://www.acehardware.com/.*",
     },
 })
 
